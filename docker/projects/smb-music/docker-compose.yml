@@ -1,0 +1,36 @@
+## https://www.nas-forum.com/forum/topic/72162-tuto-docker-smbv1/
+
+services:
+    samba:
+        image: ghcr.io/servercontainers/samba
+        hostname: synopingoo-music
+        networks:
+            vlan:
+                ipv4_address: 192.168.1.201
+        cap_add: 
+            - CAP_NET_ADMIN
+        environment:
+            ## Accounts ##
+            - ACCOUNT_sonos=${SONOS_USER_PASSWORD}
+            ## Global variables ##
+            - SAMBA_GLOBAL_CONFIG_server_SPACE_min_SPACE_protocol=NT1
+            - SAMBA_GLOBAL_CONFIG_ntlm_SPACE_auth=ntlmv1-permitted
+            - SAMBA_CONF_MAP_TO_GUEST=Never
+            ## Shares ##
+            - SAMBA_VOLUME_CONFIG_music=[music]; path=/shares/music; guest ok = no; read only = yes; browseable = yes; valid users = sonos
+        volumes:
+            - /volume1/music:/shares/music:ro
+        restart: unless-stopped
+        
+networks:
+    vlan:
+        name: smb-sonos-vlan
+        driver: macvlan
+        driver_opts:
+            parent: ovs_bond0
+        ipam:
+            config:
+                - subnet: "192.168.1.0/24"
+                  ip_range: "192.168.1.200/29"
+                  gateway: "192.168.1.254"
+                

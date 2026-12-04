@@ -1,0 +1,16 @@
+version: 1
+host:
+  id: ""
+devices:
+  - device: /dev/sata1
+    type: 'sat'
+  - device: /dev/sata2
+    type: 'sat'
+#  - device: /dev/nvme0n1
+#    type: 'nvme'
+#  - device: /dev/nvme1n1
+#    type: 'nvme'
+#  - device: /dev/usb1
+#    type: 'sat'
+#  - device: /dev/usb2
+#    type: 'sat'

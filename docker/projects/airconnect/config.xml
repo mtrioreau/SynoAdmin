@@ -1,0 +1,14 @@
+<airupnp>
+    <common>
+        <enabled>1</enabled>
+        <max_volume>100</max_volume>
+        <codec>flac</codec>
+        <latency>500:1000</latency>
+        <artwork>https://raw.githubusercontent.com/pwt/docker-airconnect-arm/master/airconnect-logo.png</artwork>
+    </common>
+    <main_log>error</main_log>
+    <upnp_log>error</upnp_log>
+    <util_log>error</util_log>
+    <raop_log>error</raop_log>
+    <log_limit>100</log_limit>
+</airupnp>

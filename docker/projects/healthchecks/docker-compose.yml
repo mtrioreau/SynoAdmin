@@ -1,0 +1,13 @@
+services:
+  relay:
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    ports:
+      # Target of the DSM webhook: http://<nas-ip>:8081/
+      - "8081:80"
+    volumes:
+      # Contains relay.ts and config.json (config is re-read on each request)
+      - ./relay:/app:ro
+    # relay.ts is ESM with top-level await; Node 22 strips the types at runtime
+    command: ["node", "--experimental-strip-types", "relay.ts", "config.json"]

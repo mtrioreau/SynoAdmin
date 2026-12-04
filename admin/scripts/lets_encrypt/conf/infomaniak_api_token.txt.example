@@ -1,0 +1,2 @@
+# Note : scopes nécessaire = dns:read dns:write domaine:read domaine:write
+INFOMANIAK_API_TOKEN="infomaniak_api_token_here"

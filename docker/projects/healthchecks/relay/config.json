@@ -1,0 +1,56 @@
+{
+  "port": 80,
+  "rules": [
+    {
+      "name": "Test message",
+      "all": ["Test message"],
+      "pingUrl": "https://hc-ping.com/55b6c875-147f-4fc3-baf1-e61dbef221e7"
+    },
+    {
+      "name": "Hyper Backup - Archive success",
+      "all": ["La tâche Network backup - Archive", "succès"],
+      "pingUrl": "https://hc-ping.com/29b01ca2-eb05-495d-9485-c44284aeba96"
+    },
+    {
+      "name": "Hyper Backup - Archive failure",
+      "all": ["La tâche Network backup - Archive"],
+      "none": ["succès"],
+      "pingUrl": "https://hc-ping.com/29b01ca2-eb05-495d-9485-c44284aeba96"
+    },
+    {
+      "name": "Hyper Backup - Archive integrity success",
+      "all": ["vérification de l'intégrité pour Archive", "terminée"],
+      "none": ["erreurs détectées"],
+      "pingUrl": "https://hc-ping.com/8ca74d13-6c7d-4a09-a8b6-b998974d5872"
+    },
+    {
+      "name": "Hyper Backup - Archive integrity failure",
+      "all": ["vérification de l'intégrité pour Archive"],
+      "none": ["terminée"],
+      "pingUrl": "https://hc-ping.com/8ca74d13-6c7d-4a09-a8b6-b998974d5872"
+    },
+    {
+      "name": "Hyper Backup - Backup success",
+      "all": ["La tâche Network backup - Backup", "succès"],
+      "pingUrl": "https://hc-ping.com/0549dbaf-6f1c-4453-a3ee-380997293b60"
+    },
+    {
+      "name": "Hyper Backup - Backup failure",
+      "all": ["La tâche Network backup - Backup"],
+      "none": ["succès"],
+      "pingUrl": "https://hc-ping.com/0549dbaf-6f1c-4453-a3ee-380997293b60"
+    },
+    {
+      "name": "Hyper Backup - Backup integrity success",
+      "all": ["vérification de l'intégrité pour Backup", "terminée"],
+      "none": ["erreurs détectées"],
+      "pingUrl": "https://hc-ping.com/9e215ccd-0585-434d-8808-8c88288f61b1"
+    },
+    {
+      "name": "Hyper Backup - Backup integrity failure",
+      "all": ["vérification de l'intégrité pour Backup"],
+      "none": ["terminée"],
+      "pingUrl": "https://hc-ping.com/9e215ccd-0585-434d-8808-8c88288f61b1"
+    }
+  ]
+}

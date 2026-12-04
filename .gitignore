@@ -1,0 +1,28 @@
+# Common exclusions
+.env
+
+
+# Specific admin exclusions
+admin/ssh/
+
+admin/scripts/lets_encrypt/acme_bin/
+admin/scripts/lets_encrypt/conf/*
+!admin/scripts/lets_encrypt/conf/infomaniak_api_token.txt.example
+
+
+# Specific docker exclusions
+docker/**/rclone.conf
+
+docker/projects/code-server/config/
+docker/projects/code-server/git/
+
+docker/projects/scrutiny/influxdb/
+docker/projects/scrutiny/config/*
+!docker/projects/scrutiny/config/collector.yaml
+!docker/projects/scrutiny/config/scrutiny.yaml.example
+
+
+# Synology and macOS
+**/@eaDir/
+**/#recycle/
+**/.DS_Store

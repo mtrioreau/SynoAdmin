@@ -1,0 +1,11 @@
+services:
+    airconnect:
+        image: 1activegeek/airconnect
+        network_mode: host
+        volumes:
+            - /volume1/docker/projects/airconnect/config.xml:/config/config.xml
+        environment:
+            # NOTE: commented otherwise Airconnect tries to start Aircast infinitely despite the "kill" argument
+            # AIRCAST_VAR=kill
+            - AIRUPNP_VAR=-x /config/config.xml
+        restart: unless-stopped

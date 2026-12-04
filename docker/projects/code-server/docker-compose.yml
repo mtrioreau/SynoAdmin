@@ -1,0 +1,17 @@
+services:
+  code-server:
+    image: lscr.io/linuxserver/code-server:latest
+    environment:
+      - PUID=1042 # user = mathieu-config
+      - PGID=100  # group = users
+      - TZ=Europe/Paris
+      - DEFAULT_WORKSPACE=/config/workspace
+      - HASHED_PASSWORD=${HASHED_PASSWORD}
+    volumes:
+      - /volume1/docker/projects/code-server/config:/config
+      - /volume1/docker/projects/code-server/git:/projects/synoadmin
+      - /volume1/admin:/projects/synoadmin/admin
+      - /volume1/docker:/projects/synoadmin/docker
+    ports:
+      - 8443:8443
+    restart: unless-stopped
