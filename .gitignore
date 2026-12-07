@@ -9,6 +9,7 @@ admin/scripts/lets_encrypt/acme_bin/
 admin/scripts/lets_encrypt/conf/*
 !admin/scripts/lets_encrypt/conf/infomaniak_api_token.txt.example
 
+admin/scripts/synobackup/**/*.pass
 
 # Specific docker exclusions
 docker/**/rclone.conf
