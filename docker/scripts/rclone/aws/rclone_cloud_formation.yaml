@@ -1,0 +1,332 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Off-site NAS backup with rclone.
+  synopingoo-archive: DEEP_ARCHIVE, Object Lock COMPLIANCE 30 days, append-only.
+  synopingoo-sync: GLACIER_IR, Object Lock COMPLIANCE 30 days, mirror.
+  Access keys are NOT created here (create them from the IAM console).
+
+Parameters:
+  ArchiveBucketName:
+    Type: String
+    Default: synopingoo-archive
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'
+    Description: Globally unique name of the archive bucket (change it if already taken).
+  SyncBucketName:
+    Type: String
+    Default: synopingoo-sync
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'
+    Description: Globally unique name of the sync bucket (change it if already taken).
+  ArchiveRetentionDays:
+    Type: Number
+    Default: 60
+    MinValue: 1
+    Description: Object Lock retention for the archive bucket.
+  ArchiveNoncurrentExpiryDays:
+    Type: Number
+    Default: 180
+    MinValue: 1
+    Description: >
+      Days an overwritten or deleted version is kept in the archive bucket.
+      This is the real ransomware recovery window.
+  SyncRetentionDays:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    Description: Object Lock retention for the sync bucket.
+  SyncNoncurrentExpiryDays:
+    Type: Number
+    Default: 90
+    MinValue: 1
+    Description: >
+      Days an overwritten or deleted version is kept in the sync bucket.
+      This is the real ransomware recovery window.
+
+Resources:
+  ###########################################################################
+  # Buckets
+  ###########################################################################
+
+  ArchiveBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref ArchiveBucketName
+      ObjectLockEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: COMPLIANCE
+            Days: !Ref ArchiveRetentionDays
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          # Without this, every deleted file would be kept
+          # (and billed) forever.
+          - Id: archive-expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref ArchiveNoncurrentExpiryDays
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+            ExpiredObjectDeleteMarker: true
+
+  SyncBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref SyncBucketName
+      ObjectLockEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: COMPLIANCE
+            Days: !Ref SyncRetentionDays
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          # Without this, every overwritten/deleted file would be kept
+          # (and billed) forever.
+          - Id: sync-expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref SyncNoncurrentExpiryDays
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+            ExpiredObjectDeleteMarker: true
+
+  ###########################################################################
+  # Bucket policies: TLS only + global deny of version deletion
+  ###########################################################################
+
+  ArchiveBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArchiveBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt ArchiveBucket.Arn
+              - !Sub "${ArchiveBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+          # Nobody can delete versions here: only the lifecycle rule does
+          # (S3 lifecycle actions are not affected by this deny).
+          - Sid: DenyVersionDeletion
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:DeleteObjectVersion"
+            Resource: !Sub "${ArchiveBucket.Arn}/*"
+
+  SyncBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SyncBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt SyncBucket.Arn
+              - !Sub "${SyncBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+          # Nobody can delete versions here: only the lifecycle rule does
+          # (S3 lifecycle actions are not affected by this deny).
+          - Sid: DenyVersionDeletion
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:DeleteObjectVersion"
+            Resource: !Sub "${SyncBucket.Arn}/*"
+
+  ###########################################################################
+  # IAM users (programmatic access only, no console access)
+  ###########################################################################
+
+  ArchiveUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: rclone-archive
+      Path: /backup/
+
+  SyncUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: rclone-sync
+      Path: /backup/
+
+  CleanupUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: rclone-cleanup
+      Path: /backup/
+
+  ###########################################################################
+  # IAM policies
+  ###########################################################################
+
+  # rclone-archive: append-only on the archive bucket
+  ArchiveUserPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: rclone-archive-s3
+      Path: /backup/
+      Users:
+        - !Ref ArchiveUser
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ListBucket
+            Effect: Allow
+            Action:
+              - s3:ListBucket
+              - s3:GetBucketLocation
+            Resource: !GetAtt ArchiveBucket.Arn
+          # GetObject is required by rclone for HEAD requests (mtime check).
+          # It cannot read Deep Archive objects without a restore anyway.
+          - Sid: WriteNewObjects
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:AbortMultipartUpload
+              - s3:ListMultipartUploadParts
+            Resource: !Sub "${ArchiveBucket.Arn}/*"
+          - Sid: DenyDestructiveActions
+            Effect: Deny
+            Action:
+              - s3:DeleteObject
+              - s3:DeleteObjectVersion
+              - s3:PutBucket*
+              - s3:DeleteBucket*
+              - s3:PutLifecycleConfiguration
+              - s3:PutReplicationConfiguration
+              - s3:PutEncryptionConfiguration
+              - s3:PutObjectRetention
+              - s3:PutObjectLegalHold
+              - s3:BypassGovernanceRetention
+            Resource:
+              - !GetAtt ArchiveBucket.Arn
+              - !Sub "${ArchiveBucket.Arn}/*"
+
+  # rclone-sync: mirror on the sync bucket, can never delete a version
+  SyncUserPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: rclone-sync-s3
+      Path: /backup/
+      Users:
+        - !Ref SyncUser
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ListBucket
+            Effect: Allow
+            Action:
+              - s3:ListBucket
+              - s3:GetBucketLocation
+            Resource: !GetAtt SyncBucket.Arn
+          # DeleteObject without a versionId only creates a delete marker.
+          - Sid: ReadWriteDeleteCurrentObjects
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:DeleteObject
+              - s3:AbortMultipartUpload
+              - s3:ListMultipartUploadParts
+            Resource: !Sub "${SyncBucket.Arn}/*"
+          - Sid: DenyVersionDeletionAndAdmin
+            Effect: Deny
+            Action:
+              - s3:DeleteObjectVersion
+              - s3:PutBucket*
+              - s3:DeleteBucket*
+              - s3:PutLifecycleConfiguration
+              - s3:PutReplicationConfiguration
+              - s3:PutEncryptionConfiguration
+              - s3:PutObjectRetention
+              - s3:PutObjectLegalHold
+              - s3:BypassGovernanceRetention
+            Resource:
+              - !GetAtt SyncBucket.Arn
+              - !Sub "${SyncBucket.Arn}/*"
+
+  # rclone-cleanup: delete objects in the archive bucket
+  # (Object Lock decides when; bypass is denied)
+  CleanupUserPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: rclone-cleanup-s3
+      Path: /backup/
+      Users:
+        - !Ref CleanupUser
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ListBucketAndVersions
+            Effect: Allow
+            Action:
+              - s3:ListBucket
+              - s3:GetBucketLocation
+            Resource: !GetAtt ArchiveBucket.Arn
+          - Sid: ReadAndMarkDeleted
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:DeleteObject
+            Resource: !Sub "${ArchiveBucket.Arn}/*"
+          - Sid: DenyUploadAndAdmin
+            Effect: Deny
+            Action:
+              - s3:PutObject
+              - s3:DeleteObjectVersion
+              - s3:PutBucket*
+              - s3:DeleteBucket*
+              - s3:PutLifecycleConfiguration
+              - s3:PutReplicationConfiguration
+              - s3:PutEncryptionConfiguration
+              - s3:PutObjectRetention
+              - s3:PutObjectLegalHold
+              - s3:BypassGovernanceRetention
+            Resource:
+              - !GetAtt ArchiveBucket.Arn
+              - !Sub "${ArchiveBucket.Arn}/*"
+
+Outputs:
+  ArchiveBucketName:
+    Value: !Ref ArchiveBucket
+  SyncBucketName:
+    Value: !Ref SyncBucket
+  ArchiveUserName:
+    Value: !Ref ArchiveUser
+  SyncUserName:
+    Value: !Ref SyncUser
+  CleanupUserName:
+    Value: !Ref CleanupUser
+
