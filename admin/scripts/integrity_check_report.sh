@@ -13,7 +13,7 @@ TODAY="$(date '+%Y/%m/%d')"
 integrity_report() {
   awk -F'\t' -v task="$1" -v today="$TODAY" '
     # Number of days since a fixed origin, for a "YYYY/MM/DD..." string
-    function days(s,   a, y, m, d, era, yoe, mp, doy) {
+    function days(s, a, y, m, d, era, yoe, mp, doy) {
       split(s, a, "[/ ]")
       y = a[1] + 0; m = a[2] + 0; d = a[3] + 0
       if (m <= 2) y--
@@ -40,26 +40,26 @@ integrity_report() {
       }
       if (found) {
         # Extract "802.3" and "66.8" from the message
-        gb = $4;  sub(/ GB.*/, "", gb);           sub(/.*\] Data integrity check finished\. /, "", gb)
-        pct = $4; sub(/.*accounting for /, "", pct); sub(/%.*/, "", pct)
-        since[count++] = " " $2 " : " gb " GB data checked / " pct "% of the total data"
+        gb =  $4; sub(/ GB.*/, "", gb);                sub(/.*\] Data integrity check finished\. /, "", gb)
+        tot = $4; sub(/ GB data in total.*/, "", tot); sub(/.*\(/, "", tot)
+        pct = $4; sub(/.*accounting for /, "", pct);   sub(/%.*/, "", pct)
+        since[count++] = $2 ": " sprintf("%5.1f%", pct) " (" sprintf("%4d", int(gb)) " / " sprintf("%4d", int(tot)) " GB)"
       }
     }
 
     END {
       if (!found) {
-        print "Last 100%: none found"
+        print "Last 100% none found"
         exit
       }
       n = days(today) - days(last)
       if (n == 0) age = "today"
       else age = "-" n " " (n > 1 ? "days" : "day")
-      print "Last 100%: " last " (" age ")"
+      print last ": 100.0% (" age ")"
 
       if (count == 0) {
-        print "Since then: none"
+        print "No other checks"
       } else {
-        print "Since then:"
         for (i = 0; i < count; i++) print since[i]
       }
     }
@@ -69,8 +69,9 @@ integrity_report() {
 # Build the full report
 REPORT=""
 for TASK in $TASKS; do
-  REPORT="$REPORT=== $TASK ===
+  REPORT="$REPORT===== $TASK =====
 $(integrity_report "$TASK")
+
 
 "
 done
@@ -84,7 +85,7 @@ done
   echo "MIME-Version: 1.0"
   echo "Content-Type: text/html; charset=UTF-8"
   echo ""
-  echo "<html><body><pre><code>"
+  echo "<html><body><pre style='font-size: 12px'><code>"
   echo "$REPORT"
   echo "</code></pre></body></html>"
 } | ssmtp "$DESTINATAIRE"
