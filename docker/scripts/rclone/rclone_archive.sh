@@ -10,6 +10,7 @@ docker run \
     --name rclone-archive \
     --volume /volume1/docker/scripts/rclone/conf:/config/rclone \
     --volume /volume1/lightroom:/data/lightroom:ro \
+    --volume /volume1/music:/data/music:ro \
     --volume /volume1/photo:/data/photo:ro \
     --volume /volume1/video:/data/video:ro \
     rclone/rclone \
